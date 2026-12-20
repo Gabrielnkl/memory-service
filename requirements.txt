@@ -25,6 +25,7 @@ numpy
 python-dotenv
 httpx
 pydantic-settings
+mcp
 
 # Development & Testing (optional)
 #pytest==7.4.3
