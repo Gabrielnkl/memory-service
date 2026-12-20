@@ -1,6 +1,5 @@
 # postgres_sqlalchemy.py
 
-import os
 import logging
 from typing import Optional, List
 from datetime import datetime
@@ -28,6 +27,7 @@ from sqlalchemy.orm import (
     mapped_column,
     relationship,
 )
+from app.config import get_settings
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -37,14 +37,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 def get_database_url() -> str:
-    return (
-        f"postgresql+asyncpg://"
-        f"{os.getenv('POSTGRES_USER', 'postgres')}:"
-        f"{os.getenv('POSTGRES_PASSWORD', '')}@"
-        f"{os.getenv('POSTGRES_HOST', 'localhost')}:"
-        f"{os.getenv('POSTGRES_PORT', '5432')}/"
-        f"{os.getenv('POSTGRES_DB', 'postgres')}"
-    )
+    return get_settings().database_url
 
 
 # ---------------------------------------------------------------------------

@@ -1,12 +1,14 @@
-# Memory Service API
+# MCP Memory Service
 
-A production-ready memory service for AI agents built with FastAPI, LangChain, PostgreSQL, Redis, and Chroma vector database.
+A memory service for AI agents with a FastAPI REST interface and an MCP stdio
+server. It stores messages in PostgreSQL, indexes them in Chroma for semantic
+search, and provides an experimental, non-destructive dreaming proposal.
 
 ## Overview
 
-Memory Service provides a unified API for AI agents to:
+Memory Service provides interfaces for AI agents to:
 - **Store** chat history and messages persistently
-- **Recall** recent context from cache
+- **Recall** recent context from PostgreSQL
 - **Search** semantically similar messages using vector embeddings
 - **Manage** user memory across multiple conversation sessions
 
@@ -17,19 +19,18 @@ Memory Service provides a unified API for AI agents to:
 │   FastAPI   │  REST API endpoints
 └──────┬──────┘
        │
-    ┌──┴──┬──────────┬─────────┐
-    │     │          │         │
-    ▼     ▼          ▼         ▼
-┌────────┐  ┌──────────┐  ┌────────┐  ┌──────────┐
-│Postgres│  │  Redis   │  │ Chroma │  │LangChain │
-│(Long)  │  │(Recent)  │  │(Vector)│  │(Embed)   │
-└────────┘  └──────────┘  └────────┘  └──────────┘
+    ┌──────┴─────────┬───────────┐
+    ▼                ▼           ▼
+┌──────────┐    ┌────────┐  ┌──────────┐
+│PostgreSQL│    │ Chroma │  │Embeddings│
+│(messages)│    │(search)│  │(OpenAI)  │
+└──────────┘    └────────┘  └──────────┘
 ```
 
 - **PostgreSQL**: Persistent storage for full chat history
-- **Redis**: In-memory cache for recent messages (fast access)
+- **Redis**: Included in Compose, but not currently used by the memory service
 - **Chroma**: Vector database for semantic search
-- **LangChain**: Unified interface for embeddings (OpenAI / HuggingFace)
+- **LangChain**: Chroma integration and OpenAI embeddings
 
 ## Tech Stack
 
@@ -49,7 +50,7 @@ Memory Service provides a unified API for AI agents to:
 - Python 3.11+ (for local development)
 - PostgreSQL 15+ (for local dev)
 - Redis 7+ (for local dev)
-- OpenAI API key (optional, falls back to HuggingFace embeddings)
+- OpenAI API key for semantic storage and search
 
 ### Option 1: Docker Compose (Recommended)
 
@@ -61,7 +62,9 @@ cd memory-service
 docker compose up --build
 ```
 
-The API will be available at `http://localhost:8000`.
+The REST API will be available at `http://localhost:8000`. The current app
+container starts the REST server; run the MCP server separately as described
+below.
 
 ### Option 2: Local Development
 
@@ -76,32 +79,29 @@ pip install -r requirements.txt
 #### 2. Configure environment variables
 
 ```bash
-# Create .env file
-cp .env.example .env
-# Edit .env with your settings
+# Create .env and set the required values shown below
+touch .env
 ```
 
 #### 3. Start services
 
 ```bash
 # Terminal 1: PostgreSQL (if not running)
-# Terminal 2: Redis
-redis-server
-
-# Terminal 3: FastAPI app
+# Terminal 2: FastAPI app
 uvicorn app.main:app --reload
 ```
 
 API will be at `http://localhost:8000`.
-
-## API Endpoints
 
 ## MCP server and dreaming
 
 Run the MCP server over stdio with `python -m app.mcp_server`. Configure an MCP
 client to launch that command from the project directory. PostgreSQL settings
 are read from the existing environment variables; semantic tools also require
-an embedding provider configured in `app/db/vector_db.py`.
+`OPENAI_API_KEY` is required by the current Chroma embedding configuration.
+For a local MCP client, use the absolute path to this project as its working
+directory and launch `python -m app.mcp_server` there. PostgreSQL must already
+be running and reachable.
 
 The server exposes `store_memory`, `search_memories`, `recall_recent`, and
 `dream`. Dreaming is currently a deterministic, non-destructive proposal: it
@@ -109,8 +109,20 @@ deduplicates exact normalized text, reports common terms, and lists source IDs.
 It does not update or delete memories. This keeps consolidation inspectable
 while the architecture is being evaluated.
 
-GitHub Actions runs dependency installation and Python bytecode compilation
-for pushes and pull requests.
+### MCP tools
+
+| Tool | Purpose |
+| --- | --- |
+| `store_memory` | Persist text for a user and index it for semantic search |
+| `search_memories` | Search semantic memories scoped to a user |
+| `recall_recent` | Return recent messages and assembled context |
+| `dream` | Return a non-destructive consolidation proposal |
+
+The `dream` tool deduplicates exact normalized text, reports common terms, and
+lists source IDs. It does not update or delete memories. GitHub Actions installs
+dependencies and compiles the Python source on pushes and pull requests.
+
+## REST API
 
 ### Health Check
 ```bash
@@ -120,32 +132,24 @@ Returns service status.
 
 ### Store Message
 ```bash
-POST /api/store
+POST /api/v1/memories
 Content-Type: application/json
 
 {
   "user_id": "user123",
-  "text": "Hello, remember this for later",
-  "metadata": {"source": "chat"}
+  "text": "Hello, remember this for later"
 }
 ```
 
 ### Recall Memory
 ```bash
-GET /api/recall?user_id=user123&limit=10
+GET /api/v1/memories/user123/recall?limit=10
 ```
 Returns recent messages from cache and database.
 
 ### Search Memory
 ```bash
-POST /api/search
-Content-Type: application/json
-
-{
-  "user_id": "user123",
-  "query": "What did I say about budgets?",
-  "limit": 5
-}
+GET /api/v1/memories/search?user_id=user123&q=What%20did%20I%20say%20about%20budgets%3F&limit=5
 ```
 Returns semantically similar messages using vector search.
 
@@ -168,7 +172,7 @@ REDIS_TTL=3600
 REDIS_MAX_MESSAGES=10
 
 # LangChain / Embeddings
-OPENAI_API_KEY=sk-...  # Optional, uses HuggingFace if not set
+OPENAI_API_KEY=sk-...  # Required for semantic memory
 
 # CORS
 CORS_ORIGINS=http://localhost:3000,http://localhost:3001
@@ -233,13 +237,13 @@ async def store_message(req: MessageStoreRequest):
     return {"status": "stored"}
 ```
 
-## Performance Notes
+## Runtime notes
 
-- **Redis** caches recent messages → O(1) access for hot data
-- **Chroma** enables semantic search → fast similarity matching
-- **PostgreSQL** ensures durability → no data loss on restart
-- Connection pooling for concurrent requests
-- Async/await throughout for non-blocking I/O
+- PostgreSQL is the durable source of truth for messages.
+- Chroma holds vectors for semantic search and is scoped by user.
+- Redis is present in Compose for legacy compatibility but is not used by the
+  current request path.
+- `/ready` checks PostgreSQL connectivity; `/health` reports process health.
 
 ## Common Issues
 

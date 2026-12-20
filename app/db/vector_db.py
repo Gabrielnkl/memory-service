@@ -1,6 +1,6 @@
 from langchain_chroma import Chroma
 from typing import List, Dict, Any
-import os
+from app.config import get_settings
 
 # 👉 Choose ONE embedding provider
 
@@ -13,10 +13,13 @@ from langchain_openai import OpenAIEmbeddings
 
 class VectorDBService:
     def __init__(self):
-        persist_directory = os.getenv("CHROMA_PERSIST_DIR", "./chroma_db")
+        settings = get_settings()
+        persist_directory = settings.chroma_persist_dir
 
         # ✅ Initialize embedding function
-        self.embedding_function = OpenAIEmbeddings()
+        if not settings.openai_api_key:
+            raise RuntimeError("OPENAI_API_KEY must be set to enable semantic memory")
+        self.embedding_function = OpenAIEmbeddings(api_key=settings.openai_api_key)
 
         # If using local embeddings instead:
         # self.embedding_function = HuggingFaceEmbeddings(
@@ -56,8 +59,8 @@ class VectorDBService:
 
         docs_and_scores = self.vector_store.similarity_search_with_score(
             query,
-            k=limit
-            ,filter={"user_id": user_id} if user_id else None
+            k=limit,
+            filter={"user_id": user_id} if user_id else None,
         )
 
         results = []

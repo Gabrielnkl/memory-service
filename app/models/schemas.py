@@ -3,11 +3,11 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 class MessageStoreRequest(BaseModel):
-    user_id: str = Field(min_length=1, max_length=100)
-    text: str = Field(min_length=1, max_length=5000)
+    user_id: str = Field(min_length=1, max_length=100, pattern=r".*\S.*")
+    text: str = Field(min_length=1, max_length=5000, pattern=r".*\S.*")
 
 class MessageResponse(BaseModel):
-    id: str
+    id: int
     user_id: str
     text: str
     timestamp: datetime.datetime
@@ -15,7 +15,7 @@ class MessageResponse(BaseModel):
 class MemoryRecallResponse(BaseModel):
     user_id: str
     recent_messages: List[MessageResponse]
-    similar_memories: List[MessageResponse]
+    similar_memories: List[dict]
     context: str
 
 class SearchRequest(BaseModel):
@@ -25,7 +25,8 @@ class SearchRequest(BaseModel):
 
 class SearchResponse(BaseModel):
     query: str
-    results: List[MessageResponse]
+    user_id: str
+    results: List[dict]
 
 class ErrorResponse(BaseModel):
     detail: str

@@ -31,10 +31,10 @@ class MemoryService:
     # ------------------------------------------------------------------
     # Recall memory (recent + semantic)
     # ------------------------------------------------------------------
-    async def recall_memory(self, user_id: str) -> Dict[str, Any]:
+    async def recall_memory(self, user_id: str, limit: int = 5) -> Dict[str, Any]:
         try:
             # 1. Get recent messages
-            recent_messages = await self.postgres.get_user_messages(user_id, limit=5)
+            recent_messages = await self.postgres.get_user_messages(user_id, limit=limit)
 
             # 2. Use last message as query (if exists)
             similar_memories = []
