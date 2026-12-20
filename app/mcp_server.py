@@ -1,5 +1,6 @@
 """MCP stdio entry point for the memory service."""
 from contextlib import asynccontextmanager
+import asyncio
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.services.dream_service import DreamService
@@ -11,9 +12,12 @@ from app.application.memory import MemoryApplication
 async def lifespan(_: FastMCP):
     service = MemoryService()
     await service.postgres.connect()
+    retry_task = asyncio.create_task(service.run_index_retry_loop())
     try:
         yield {"application": MemoryApplication(service, DreamService(service.postgres))}
     finally:
+        retry_task.cancel()
+        await asyncio.gather(retry_task, return_exceptions=True)
         await service.postgres.close()
 
 

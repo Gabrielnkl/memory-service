@@ -8,8 +8,14 @@ from app.db.vector_db import VectorDBService
 class MemoryService:
     def __init__(self):
         self.postgres = PostgresService()
-        self.vector_db = VectorDBService()
+        self._vector_db = None
         self.logger = logging.getLogger("MemoryService")
+
+    @property
+    def vector_db(self) -> VectorDBService:
+        if self._vector_db is None:
+            self._vector_db = VectorDBService()
+        return self._vector_db
 
     # ------------------------------------------------------------------
     # Store message
@@ -31,6 +37,21 @@ class MemoryService:
         for message in pending:
             await self.postgres.mark_message_indexed(message["id"])
         return len(pending)
+
+    async def run_index_retry_loop(self, interval_seconds: float = 30) -> None:
+        """Retry durable messages that have not made it into the vector index."""
+        import asyncio
+
+        while True:
+            try:
+                count = await self.retry_pending_indexes()
+                if count:
+                    self.logger.info("Indexed %s pending memories", count)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self.logger.exception("Pending vector indexing retry failed")
+            await asyncio.sleep(interval_seconds)
 
     # ------------------------------------------------------------------
     # Recall memory (recent + semantic)

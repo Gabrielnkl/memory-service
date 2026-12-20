@@ -1,4 +1,5 @@
 import uvicorn
+import asyncio
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -19,10 +20,13 @@ async def lifespan(app: FastAPI):
     app.state.memory_application = MemoryApplication(
         app.state.memory_service, DreamService(app.state.memory_service.postgres)
     )
-
-    yield
-
-    await app.state.memory_service.postgres.close()
+    retry_task = asyncio.create_task(app.state.memory_service.run_index_retry_loop())
+    try:
+        yield
+    finally:
+        retry_task.cancel()
+        await asyncio.gather(retry_task, return_exceptions=True)
+        await app.state.memory_service.postgres.close()
 
 
 app = FastAPI(title=get_settings().app_name, lifespan=lifespan)
