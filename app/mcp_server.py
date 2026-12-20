@@ -1,8 +1,6 @@
 """MCP stdio entry point for the memory service."""
 from contextlib import asynccontextmanager
-from typing import Any
-
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 
 from app.services.dream_service import DreamService
 from app.services.memory_service import MemoryService
@@ -22,19 +20,19 @@ async def lifespan(_: FastMCP):
 mcp = FastMCP("memory-service", lifespan=lifespan)
 
 
-def _services(ctx: Any):
+def _services(ctx: Context):
     return ctx.request_context.lifespan_context
 
 
 @mcp.tool()
-async def store_memory(user_id: str, text: str, ctx: Any) -> dict:
+async def store_memory(user_id: str, text: str, ctx: Context) -> dict:
     """Persist a memory for the given user."""
     result = await _services(ctx)["application"].store(user_id, text)
     return {**result, "status": "stored"}
 
 
 @mcp.tool()
-async def search_memories(user_id: str, query: str, limit: int = 5, ctx: Any = None) -> dict:
+async def search_memories(user_id: str, query: str, ctx: Context, limit: int = 5) -> dict:
     """Search semantic memories, scoped to one user."""
     if not 1 <= limit <= 50:
         raise ValueError("limit must be between 1 and 50")
@@ -42,13 +40,13 @@ async def search_memories(user_id: str, query: str, limit: int = 5, ctx: Any = N
 
 
 @mcp.tool()
-async def recall_recent(user_id: str, ctx: Any) -> dict:
+async def recall_recent(user_id: str, ctx: Context) -> dict:
     """Recall recent context for one user."""
     return await _services(ctx)["application"].recall(user_id)
 
 
 @mcp.tool()
-async def dream(user_id: str, limit: int = 100, ctx: Any = None) -> dict:
+async def dream(user_id: str, ctx: Context, limit: int = 100) -> dict:
     """Build a non-destructive consolidation proposal from stored memories."""
     if not 1 <= limit <= 500:
         raise ValueError("limit must be between 1 and 500")
