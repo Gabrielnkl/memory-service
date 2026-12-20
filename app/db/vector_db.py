@@ -57,14 +57,11 @@ class VectorDBService:
         docs_and_scores = self.vector_store.similarity_search_with_score(
             query,
             k=limit
+            ,filter={"user_id": user_id} if user_id else None
         )
 
         results = []
         for doc, score in docs_and_scores:
-            # Filter by user_id (Chroma filter support is limited)
-            if user_id and doc.metadata.get("user_id") != user_id:
-                continue
-
             results.append({
                 "text": doc.page_content,
                 "metadata": doc.metadata,

@@ -96,6 +96,22 @@ API will be at `http://localhost:8000`.
 
 ## API Endpoints
 
+## MCP server and dreaming
+
+Run the MCP server over stdio with `python -m app.mcp_server`. Configure an MCP
+client to launch that command from the project directory. PostgreSQL settings
+are read from the existing environment variables; semantic tools also require
+an embedding provider configured in `app/db/vector_db.py`.
+
+The server exposes `store_memory`, `search_memories`, `recall_recent`, and
+`dream`. Dreaming is currently a deterministic, non-destructive proposal: it
+deduplicates exact normalized text, reports common terms, and lists source IDs.
+It does not update or delete memories. This keeps consolidation inspectable
+while the architecture is being evaluated.
+
+GitHub Actions runs dependency installation and Python bytecode compilation
+for pushes and pull requests.
+
 ### Health Check
 ```bash
 GET /health
