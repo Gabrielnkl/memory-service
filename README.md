@@ -39,17 +39,12 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Create `.env` in the project root:
+Copy the example settings, then replace the placeholder with your OpenAI API
+key in `.env`:
 
 ```env
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_USER=memory_user
-POSTGRES_PASSWORD=memory_pass
-POSTGRES_DB=memory_db
-OPENAI_API_KEY=your-key
-CHROMA_PERSIST_DIR=./chroma_db
-CORS_ORIGINS=http://localhost:3000
+cp .env.example .env
+# Edit .env and set OPENAI_API_KEY
 ```
 
 Start PostgreSQL, then run the REST API:
