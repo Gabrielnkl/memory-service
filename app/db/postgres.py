@@ -4,7 +4,6 @@ import logging
 from typing import Optional, List
 from datetime import datetime
 
-from dotenv import load_dotenv
 
 from sqlalchemy import (
     String,
@@ -29,7 +28,6 @@ from sqlalchemy.orm import (
 )
 from app.config import get_settings
 
-load_dotenv()
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -132,11 +130,10 @@ class PostgresService:
     # --------------------------------------------------------------
 
     async def connect(self):
-        """Create tables (like your DDL)"""
-        async with self.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        logger.info("Database connected and tables created.")
+        """Verify connectivity; schema is managed through Alembic."""
+        async with self.engine.connect() as connection:
+            await connection.exec_driver_sql("SELECT 1")
+        logger.info("Database connection verified.")
 
     async def close(self):
         await self.engine.dispose()

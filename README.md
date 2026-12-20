@@ -17,10 +17,8 @@ MCP stdio ────┘                                       └─> Chroma +
 `MemoryApplication` is the shared application boundary. The REST and MCP
 adapters call it rather than implementing memory behavior themselves.
 
-Current limitations: authentication is not implemented, database tables are
-created at startup rather than managed by migrations, and failed vector
-indexing has no retry/reindex flow. Redis remains in Compose but is not used by
-the request path.
+Current limitations: authentication is not implemented. Redis remains in
+Compose but is not used by the request path.
 
 ## Requirements
 
@@ -43,13 +41,14 @@ Copy the example settings, then replace the placeholder with your OpenAI API
 key in `.env`:
 
 ```env
-cp .env.example .env
-# Edit .env and set OPENAI_API_KEY
+# after running: cp .env.example .env
+OPENAI_API_KEY=your-key
 ```
 
 Start PostgreSQL, then run the REST API:
 
 ```bash
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -65,6 +64,19 @@ file into the app container.
 ```bash
 docker compose up --build
 ```
+
+### Database migrations
+
+Alembic owns schema changes. Application startup only verifies database
+connectivity. To create a revision after changing SQLAlchemy models, run
+`alembic revision --autogenerate -m "describe change"` and review the generated
+migration before applying it.
+
+For an existing database created by the older app, back it up first. The
+initial migration represents the existing users/messages schema, so record it
+as the baseline with `alembic stamp 20261220_0001` instead of running
+`alembic upgrade head` against tables that already exist. Use `alembic current`
+to inspect the recorded revision.
 
 ## REST API
 

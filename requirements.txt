@@ -12,6 +12,7 @@ langchain-redis
 
 # Database Dependencies
 sqlalchemy[asyncio]
+alembic
 psycopg2-binary
 asyncpg
 redis
