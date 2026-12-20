@@ -11,7 +11,7 @@ langchain-chroma
 langchain-redis
 
 # Database Dependencies
-sqlalchemy
+sqlalchemy[asyncio]
 psycopg2-binary
 asyncpg
 redis
@@ -25,7 +25,7 @@ numpy
 python-dotenv
 httpx
 pydantic-settings
-mcp
+mcp>=1.0,<2.0
 
 # Development & Testing
 pytest>=8.0,<9.0
