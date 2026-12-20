@@ -211,6 +211,24 @@ class PostgresService:
 
             return [self._to_dict(m) for m in messages]
 
+    async def mark_message_indexed(self, message_id: int) -> None:
+        async with self.SessionLocal() as session:
+            async with session.begin():
+                message = await session.get(Message, message_id)
+                if message is not None:
+                    message.embedding_id = str(message_id)
+
+    async def get_pending_index_messages(self, limit: int = 100) -> list[dict]:
+        async with self.SessionLocal() as session:
+            stmt = (
+                select(Message)
+                .where(Message.embedding_id.is_(None))
+                .order_by(Message.id.asc())
+                .limit(limit)
+            )
+            result = await session.execute(stmt)
+            return [self._to_dict(message) for message in result.scalars()]
+
     async def get_user_metadata(self, user_id: str) -> Optional[dict]:
         async with self.SessionLocal() as session:
 

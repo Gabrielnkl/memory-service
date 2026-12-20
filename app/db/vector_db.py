@@ -40,10 +40,23 @@ class VectorDBService:
         """Store a text with metadata (embedding auto-generated)"""
         self.vector_store.add_texts(
             texts=[text],
+            ids=[str(message_id)],
             metadatas=[{
                 "user_id": user_id,
                 "message_id": str(message_id)
             }]
+        )
+
+    def store_embeddings(self, memories: list[dict]) -> None:
+        if not memories:
+            return
+        self.vector_store.add_texts(
+            texts=[memory["text"] for memory in memories],
+            ids=[str(memory["id"]) for memory in memories],
+            metadatas=[
+                {"user_id": memory["user_id"], "message_id": str(memory["id"])}
+                for memory in memories
+            ],
         )
 
     # ------------------------------------------------------------------

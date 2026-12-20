@@ -6,9 +6,8 @@ services:
     container_name: memory-service-app
     ports:
       - '8000:8000'
-    env_file:
-      - .env
     environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: memory_user
@@ -20,8 +19,8 @@ services:
       REDIS_PASSWORD: ''
       CORS_ORIGINS: http://localhost:3000
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
 
   postgres:
     image: postgres:15
@@ -33,6 +32,11 @@ services:
       POSTGRES_DB: memory_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memory_user -d memory_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   redis:
     image: redis:7

@@ -15,18 +15,22 @@ class MemoryService:
     # Store message
     # ------------------------------------------------------------------
     async def store_message(self, user_id: str, text: str) -> str:
+        message_id = await self.postgres.store_message(user_id, text)
         try:
-            # 1. Store in Postgres
-            message_id = await self.postgres.store_message(user_id, text)
-
-            # 2. Store in Vector DB (embedding handled automatically)
             self.vector_db.store_embedding(user_id, text, message_id)
+            await self.postgres.mark_message_indexed(message_id)
+        except Exception:
+            self.logger.exception("Memory saved but vector indexing failed; message remains pending")
+        return message_id
 
-            return message_id
-
-        except Exception as e:
-            self.logger.error(f"Error storing message: {e}")
-            raise
+    async def retry_pending_indexes(self, limit: int = 100) -> int:
+        pending = await self.postgres.get_pending_index_messages(limit)
+        if not pending:
+            return 0
+        self.vector_db.store_embeddings(pending)
+        for message in pending:
+            await self.postgres.mark_message_indexed(message["id"])
+        return len(pending)
 
     # ------------------------------------------------------------------
     # Recall memory (recent + semantic)
