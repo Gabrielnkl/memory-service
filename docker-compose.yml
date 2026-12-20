@@ -8,6 +8,7 @@ services:
       - '8000:8000'
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      API_KEYS: ${API_KEYS:?Set API_KEYS in .env}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: memory_user

@@ -17,7 +17,8 @@ MCP stdio ────┘                                       └─> Chroma +
 `MemoryApplication` is the shared application boundary. The REST and MCP
 adapters call it rather than implementing memory behavior themselves.
 
-Current limitations: authentication is not implemented. Redis remains in
+REST uses per-user bearer tokens configured through `API_KEYS`. The MCP stdio
+server runs as the single user configured by `MCP_USER_ID`. Redis remains in
 Compose but is not used by the request path.
 
 ## Requirements
@@ -38,11 +39,13 @@ python -m pip install -r requirements.txt
 ```
 
 Copy the example settings, then replace the placeholder with your OpenAI API
-key in `.env`:
+key and API token in `.env`:
 
 ```env
 # after running: cp .env.example .env
 OPENAI_API_KEY=your-key
+API_KEYS=demo-user:replace-with-a-long-random-token
+MCP_USER_ID=demo-user
 ```
 
 Start PostgreSQL, then run the REST API:
@@ -86,27 +89,32 @@ All memory routes are under `/api/v1/memories`.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/memories \
+  -H 'Authorization: Bearer replace-with-a-long-random-token' \
   -H 'Content-Type: application/json' \
-  -d '{"user_id":"user123","text":"I prefer concise answers"}'
+  -d '{"user_id":"demo-user","text":"I prefer concise answers"}'
 ```
 
 ### Recall recent context
 
 ```bash
-curl 'http://localhost:8000/api/v1/memories/user123/recall?limit=10'
+curl -H 'Authorization: Bearer replace-with-a-long-random-token' \
+  'http://localhost:8000/api/v1/memories/demo-user/recall?limit=10'
 ```
 
 ### Search memories
 
 ```bash
 curl --get http://localhost:8000/api/v1/memories/search \
-  --data-urlencode 'user_id=user123' \
+  -H 'Authorization: Bearer replace-with-a-long-random-token' \
+  --data-urlencode 'user_id=demo-user' \
   --data-urlencode 'q=What answer style do I prefer?' \
   --data-urlencode 'limit=5'
 ```
 
-Search requires `user_id`; results are scoped to that user. Recall accepts a
-limit from 1 to 100; search accepts a limit from 1 to 50.
+Every REST request needs a bearer token mapped to its user in `API_KEYS`.
+Requests that name a different `user_id` are rejected. Search results are
+scoped to the authenticated user. Recall accepts a limit from 1 to 100; search
+accepts a limit from 1 to 50.
 
 ### Health
 
@@ -123,8 +131,9 @@ python -m app.mcp_server
 ```
 
 Configure an MCP client to launch that command with this repository as its
-working directory and pass the required environment variables. PostgreSQL must
-be reachable before the server starts.
+working directory and pass the required environment variables. MCP tools act
+only as `MCP_USER_ID`; clients cannot select another user's data. PostgreSQL
+must be reachable before the server starts.
 
 | Tool | Description |
 | --- | --- |
@@ -147,6 +156,8 @@ proposal is not persisted.
 | `POSTGRES_PASSWORD` | empty | PostgreSQL password |
 | `POSTGRES_DB` | `postgres` | Database name |
 | `OPENAI_API_KEY` | unset | Required for semantic memory |
+| `API_KEYS` | empty | Comma-separated `user_id:token` pairs required by REST |
+| `MCP_USER_ID` | `local` | Fixed user identity used by MCP tools |
 | `CHROMA_PERSIST_DIR` | `./chroma_db` | Local Chroma persistence directory |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma separated browser origins |
 

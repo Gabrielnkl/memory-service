@@ -6,6 +6,7 @@ from mcp.server.fastmcp import Context, FastMCP
 from app.services.dream_service import DreamService
 from app.services.memory_service import MemoryService
 from app.application.memory import MemoryApplication
+from app.config import get_settings
 
 
 @asynccontextmanager
@@ -29,32 +30,32 @@ def _services(ctx: Context):
 
 
 @mcp.tool()
-async def store_memory(user_id: str, text: str, ctx: Context) -> dict:
+async def store_memory(text: str, ctx: Context) -> dict:
     """Persist a memory for the given user."""
-    result = await _services(ctx)["application"].store(user_id, text)
+    result = await _services(ctx)["application"].store(get_settings().mcp_user_id, text)
     return {**result, "status": "stored"}
 
 
 @mcp.tool()
-async def search_memories(user_id: str, query: str, ctx: Context, limit: int = 5) -> dict:
+async def search_memories(query: str, ctx: Context, limit: int = 5) -> dict:
     """Search semantic memories, scoped to one user."""
     if not 1 <= limit <= 50:
         raise ValueError("limit must be between 1 and 50")
-    return await _services(ctx)["application"].search(user_id, query, limit)
+    return await _services(ctx)["application"].search(get_settings().mcp_user_id, query, limit)
 
 
 @mcp.tool()
-async def recall_recent(user_id: str, ctx: Context) -> dict:
+async def recall_recent(ctx: Context) -> dict:
     """Recall recent context for one user."""
-    return await _services(ctx)["application"].recall(user_id)
+    return await _services(ctx)["application"].recall(get_settings().mcp_user_id)
 
 
 @mcp.tool()
-async def dream(user_id: str, ctx: Context, limit: int = 100) -> dict:
+async def dream(ctx: Context, limit: int = 100) -> dict:
     """Build a non-destructive consolidation proposal from stored memories."""
     if not 1 <= limit <= 500:
         raise ValueError("limit must be between 1 and 500")
-    return await _services(ctx)["application"].dream(user_id, limit)
+    return await _services(ctx)["application"].dream(get_settings().mcp_user_id, limit)
 
 
 if __name__ == "__main__":

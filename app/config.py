@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     chroma_persist_dir: str = "./chroma_db"
     openai_api_key: str | None = None
     cors_origins: str = "http://localhost:3000"
+    api_keys: str = ""
+    mcp_user_id: str = "local"
 
     @property
     def database_url(self) -> str:
